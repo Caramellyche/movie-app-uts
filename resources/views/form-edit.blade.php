@@ -1,49 +1,43 @@
 @extends('layout.template')
-@section('title', 'Input Data Movie')
+@section('title', 'Edit Movie')
 @section('content')
-		<h2 class="mb-4">Edit Movie</h2>
-        <form action="{{ route('movies.update', ['movie' => $movie->id]) }}" method="POST" enctype="multipart/form-data">
-			@csrf
-			<div class="mb-3">
-				<label for="id" class="form-label">ID Film:</label>
-				<input type="text" class="form-control" id="id" name="id" value="{{ $movie->id }}" disabled>
-			</div>
-			<div class="mb-3">
-				<label for="judul" class="form-label">Judul:</label>
-				<input type="text" class="form-control" id="judul" name="judul" value="{{ $movie->judul }}" required="">
-			</div>
-			<div class="mb-3">
-				<label for="category_id" class="form-label">Kategori:</label>
-				<select name="category_id" id="category_id" class="form-select" required>
-					<option value="">Pilih Kategori</option>
-					@foreach ($categories as $category)
-						<option value="{{ $category->id }}" {{ $movie->category_id == $category->id ? 'selected' : '' }}>{{ $category->nama_kategori }}</option>
-					@endforeach
-				</select>
-			</div>
-			<div class="mb-3">
-				<label for="sinopsis" class="form-label">Sinopsis:</label>
-				<textarea class="form-control" id="sinopsis" name="sinopsis" rows="4" required="">{{ $movie->sinopsis }}</textarea>
-			</div>
-			<div class="mb-3">
-				<label for="tahun" class="form-label">Tahun:</label>
-				<input type="number" class="form-control" id="tahun" name="tahun" value="{{ $movie->tahun }}" required="">
-			</div>
-			<div class="mb-3">
-				<label for="pemain" class="form-label">Pemain:</label>
-				<input type="text" class="form-control" id="pemain" name="pemain" value="{{ $movie->pemain }}" required="">
-			</div>
-            <div class="mb-3">
-                <label for="foto" class="form-label">Foto Sebelumnya:</label>
-                <img src="/images/{{ $movie['foto_sampul'] }}" class="img-thumbnail"
-                alt="..." width="100px">
+
+    <h2 class="mb-4">Edit Movie</h2>
+
+    @include('partials._alert')
+
+    <form action="{{ route('movies.update', ['movie' => $movie->id]) }}" method="POST" enctype="multipart/form-data">
+        @csrf
+
+        <div class="mb-3">
+            <label for="id" class="form-label">ID Film:</label>
+            <input type="text" class="form-control" id="id" name="id"
+                   value="{{ $movie->id }}" disabled>
+        </div>
+
+        @include('partials._movie-form-fields')
+
+        <div class="mb-3">
+            <label class="form-label">Foto Sebelumnya:</label>
+            <div>
+                <img src="/images/{{ $movie->foto_sampul }}" class="img-thumbnail"
+                     alt="{{ $movie->judul }}" width="100px">
             </div>
-			<div class="mb-3">
-				<label for="foto_sampul" class="form-label">Foto Sampul:</label>
-				<input type="file" class="form-control" id="foto_sampul" name="foto_sampul">
-			</div>
-			<div class="mb-3">
-				<button type="submit" class="btn btn-primary">Simpan</button>
-			</div>
-		</form>
-		@endsection
+        </div>
+
+        <div class="mb-3">
+            <label for="foto_sampul" class="form-label">Foto Sampul Baru (opsional):</label>
+            <input type="file" class="form-control @error('foto_sampul') is-invalid @enderror"
+                   id="foto_sampul" name="foto_sampul">
+            @error('foto_sampul')
+                <div class="invalid-feedback">{{ $message }}</div>
+            @enderror
+        </div>
+
+        <div class="mb-3">
+            <button type="submit" class="btn btn-primary">Simpan</button>
+            <a href="/movies/data" class="btn btn-secondary ms-2">Batal</a>
+        </div>
+    </form>
+
+@endsection
