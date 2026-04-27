@@ -2,10 +2,10 @@
 
 namespace App\Services;
 
-use App\Models\Movie;
-use App\Models\Category;
-use Illuminate\Support\Str;
+use App\Interfaces\MovieRepositoryInterface;
+use App\Interfaces\CategoryRepositoryInterface;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -13,19 +13,17 @@ use Illuminate\Validation\ValidationException;
 
 class MovieService
 {
+    public function __construct(
+        private MovieRepositoryInterface    $movieRepository,
+        private CategoryRepositoryInterface $categoryRepository
+    ) {}
+
     /**
      * Ambil daftar movie terbaru dengan fitur pencarian dan pagination.
      */
     public function getMoviesWithSearch(?string $search, int $perPage = 6)
     {
-        $query = Movie::latest();
-
-        if ($search) {
-            $query->where('judul', 'like', "%{$search}%")
-                  ->orWhere('sinopsis', 'like', "%{$search}%");
-        }
-
-        return $query->paginate($perPage)->withQueryString();
+        return $this->movieRepository->getLatestPaginated($search, $perPage);
     }
 
     /**
@@ -33,21 +31,21 @@ class MovieService
      */
     public function getAllCategories()
     {
-        return Category::all();
+        return $this->categoryRepository->getAllCategories();
     }
 
     /**
      * Cari movie berdasarkan ID.
      */
-    public function findMovie(string $id): Movie
+    public function findMovie(string $id)
     {
-        return Movie::findOrFail($id);
+        return $this->movieRepository->findById($id);
     }
 
     /**
      * Simpan movie baru ke database beserta foto sampul.
      */
-    public function createMovie(array $data, UploadedFile $photo): Movie
+    public function createMovie(array $data, UploadedFile $photo)
     {
         $validator = Validator::make($data, [
             'id'          => ['required', 'string', 'max:255', Rule::unique('movies', 'id')],
@@ -62,23 +60,21 @@ class MovieService
             throw new ValidationException($validator);
         }
 
-        $fileName = $this->savePhoto($photo);
-
-        return Movie::create([
+        return $this->movieRepository->create([
             'id'          => $data['id'],
             'judul'       => $data['judul'],
             'category_id' => $data['category_id'],
             'sinopsis'    => $data['sinopsis'],
             'tahun'       => $data['tahun'],
             'pemain'      => $data['pemain'],
-            'foto_sampul' => $fileName,
+            'foto_sampul' => $this->savePhoto($photo),
         ]);
     }
 
     /**
      * Perbarui data movie beserta foto sampul (opsional).
      */
-    public function updateMovie(string $id, array $data, ?UploadedFile $photo): Movie
+    public function updateMovie(string $id, array $data, ?UploadedFile $photo)
     {
         $validator = Validator::make($data, [
             'judul'       => 'required|string|max:255',
@@ -92,8 +88,6 @@ class MovieService
             throw new ValidationException($validator);
         }
 
-        $movie = Movie::findOrFail($id);
-
         $updateData = [
             'judul'       => $data['judul'],
             'sinopsis'    => $data['sinopsis'],
@@ -103,13 +97,14 @@ class MovieService
         ];
 
         if ($photo) {
+            $movie = $this->movieRepository->findById($id);
             $this->deleteOldPhoto($movie->foto_sampul);
             $updateData['foto_sampul'] = $this->savePhoto($photo);
         }
 
-        $movie->update($updateData);
+        $this->movieRepository->update($id, $updateData);
 
-        return $movie;
+        return $this->movieRepository->findById($id);
     }
 
     /**
@@ -117,9 +112,9 @@ class MovieService
      */
     public function deleteMovie(string $id): void
     {
-        $movie = Movie::findOrFail($id);
+        $movie = $this->movieRepository->findById($id);
         $this->deleteOldPhoto($movie->foto_sampul);
-        $movie->delete();
+        $this->movieRepository->delete($id);
     }
 
     /**
