@@ -32,9 +32,13 @@
             <td>{{ $movie->pemain }}</td>
             <td class="text-nowrap">
                 <a href="/movies/edit/{{ $movie->id }}" class="btn btn-warning btn-sm">Edit</a>
-                <a href="{{ route('movies.delete', ['id' => $movie->id]) }}"
-                   class="btn btn-danger btn-sm"
-                   onclick="return confirm('Apakah Anda yakin ingin menghapus data ini?')">Hapus</a>
+                <form action="{{ route('movies.delete', ['id' => $movie->id]) }}"
+                      method="POST" class="d-inline"
+                      onsubmit="return confirm('Apakah Anda yakin ingin menghapus data ini?')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                </form>
             </td>
         </tr>
         @endforeach

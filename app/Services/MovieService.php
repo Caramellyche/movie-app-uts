@@ -20,10 +20,13 @@ class MovieService
 
     /**
      * Ambil daftar movie terbaru dengan fitur pencarian dan pagination.
+     *
+     * @param  string|null $searchKeyword Kata kunci pencarian judul/sinopsis
+     * @param  int         $perPage       Jumlah item per halaman
      */
-    public function getMoviesWithSearch(?string $search, int $perPage = 6)
+    public function getMoviesWithSearch(?string $searchKeyword, int $perPage = 6)
     {
-        return $this->movieRepository->getLatestPaginated($search, $perPage);
+        return $this->movieRepository->getLatestPaginated($searchKeyword, $perPage);
     }
 
     /**
@@ -35,7 +38,7 @@ class MovieService
     }
 
     /**
-     * Cari movie berdasarkan ID.
+     * Cari movie berdasarkan ID atau lempar exception jika tidak ditemukan.
      */
     public function findMovie(string $id)
     {
@@ -43,22 +46,16 @@ class MovieService
     }
 
     /**
-     * Simpan movie baru ke database beserta foto sampul.
+     * Validasi, simpan foto, lalu buat record movie baru.
+     *
+     * @throws ValidationException
      */
     public function createMovie(array $data, UploadedFile $photo)
     {
-        $validator = Validator::make($data, [
-            'id'          => ['required', 'string', 'max:255', Rule::unique('movies', 'id')],
-            'judul'       => 'required|string|max:255',
-            'category_id' => 'required|integer',
-            'sinopsis'    => 'required|string',
-            'tahun'       => 'required|integer',
-            'pemain'      => 'required|string',
+        $this->validateMovieData($data, [
+            'id' => ['required', 'string', 'max:255', Rule::unique('movies', 'id')],
+            ...$this->getBaseValidationRules(),
         ]);
-
-        if ($validator->fails()) {
-            throw new ValidationException($validator);
-        }
 
         return $this->movieRepository->create([
             'id'          => $data['id'],
@@ -72,21 +69,13 @@ class MovieService
     }
 
     /**
-     * Perbarui data movie beserta foto sampul (opsional).
+     * Validasi lalu perbarui data movie; ganti foto sampul jika ada file baru.
+     *
+     * @throws ValidationException
      */
     public function updateMovie(string $id, array $data, ?UploadedFile $photo)
     {
-        $validator = Validator::make($data, [
-            'judul'       => 'required|string|max:255',
-            'category_id' => 'required|integer',
-            'sinopsis'    => 'required|string',
-            'tahun'       => 'required|integer',
-            'pemain'      => 'required|string',
-        ]);
-
-        if ($validator->fails()) {
-            throw new ValidationException($validator);
-        }
+        $this->validateMovieData($data, $this->getBaseValidationRules());
 
         $updateData = [
             'judul'       => $data['judul'],
@@ -115,6 +104,34 @@ class MovieService
         $movie = $this->movieRepository->findById($id);
         $this->deleteOldPhoto($movie->foto_sampul);
         $this->movieRepository->delete($id);
+    }
+
+    /**
+     * Aturan validasi dasar yang digunakan pada form create maupun update.
+     */
+    private function getBaseValidationRules(): array
+    {
+        return [
+            'judul'       => 'required|string|max:255',
+            'category_id' => 'required|integer',
+            'sinopsis'    => 'required|string',
+            'tahun'       => 'required|integer',
+            'pemain'      => 'required|string',
+        ];
+    }
+
+    /**
+     * Jalankan validasi dan lempar ValidationException bila gagal.
+     *
+     * @throws ValidationException
+     */
+    private function validateMovieData(array $data, array $rules): void
+    {
+        $validator = Validator::make($data, $rules);
+
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
+        }
     }
 
     /**
